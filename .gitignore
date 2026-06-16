@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# internal product docs — keep private, do not publish
+PRD.md
+PRD.html
+Roadmap.md
+討論紀錄.md
+討論紀錄.html
+豐盛喝水黃金樹_功能規劃.md
+
+# alternate prototype versions
+index_v1_cream.html
+index_v3_engine.html

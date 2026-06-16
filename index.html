@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>豐盛喝水 · 晨光灌溉</title>
+<meta name="description" content="一邊喝水，一邊澆灌你的黃金樹。把每天的補水變成一場豐盛顯化的儀式。" />
+<!-- PWA -->
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#f5e7b8" />
+<link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="豐盛喝水" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* daylight watering palette */
+    --sky-top:#bfe2f1; --sky-mid:#d9eef7; --meadow:#eef3e6;
+    --ground:#f6e8c6; --ground-warm:#f2d89a;
+    --water:#5fb0c8; --water-deep:#3b8aa6; --water-light:#c4e9f1; --water-glow:#3b8aa6;
+    --dawn-gold:#dd9f2a; --dawn-soft:#f3cf78; --dawn-rose:#e8a87c;
+    --bud:#9cb78c;
+    --mist:#26506a; --ink-soft:#577e90; --ink-faint:#92acb8;
+    --glass:rgba(255,255,255,.55); --glass-line:rgba(86,135,160,.26);
+    --serif:"Noto Serif TC","Songti TC",serif;
+    --sans:"Noto Sans TC","PingFang TC",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; height:100%;}
+  body{
+    font-family:var(--sans); color:var(--mist); line-height:1.7; letter-spacing:.3px;
+    background:#d7e9f1; display:flex; justify-content:center; min-height:100vh;
+  }
+  .app{
+    --day:0;
+    width:100%; max-width:430px; min-height:100vh; position:relative;
+    overflow:hidden; display:flex; flex-direction:column;
+    /* daytime sky → sunlit ground, always bright */
+    background:linear-gradient(180deg,
+      var(--sky-top) 0%, var(--sky-mid) 30%, var(--meadow) 54%,
+      #f3ecd6 72%, var(--ground) 88%, var(--ground-warm) 100%);
+  }
+  /* sun climbs and warms as you water (morning → noon) */
+  .sun{
+    position:absolute; top:48px; right:44px; width:62px; height:62px; border-radius:50%; z-index:0;
+    background:radial-gradient(circle, #fff6d8 0%, var(--dawn-soft) 46%, rgba(243,207,120,0) 72%);
+    transform:translateY(calc(20px * (1 - var(--day)))); opacity:calc(.5 + .5 * var(--day));
+    transition:opacity 1.1s ease, transform 1.1s ease;
+  }
+  /* noon warmth layer — strengthens with hydration */
+  .day-layer{
+    position:absolute; inset:0; pointer-events:none; z-index:0;
+    opacity:var(--day); transition:opacity 1.1s cubic-bezier(.4,.1,.3,1);
+    background:
+      radial-gradient(70% 36% at 78% 12%, rgba(255,236,176,.8), rgba(255,236,176,0) 60%),
+      linear-gradient(180deg, rgba(255,248,224,.45) 0%, rgba(255,248,224,0) 40%);
+  }
+  .clouds{position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden;}
+  .cloud{position:absolute; height:22px; border-radius:99px; background:rgba(255,255,255,.72);
+    filter:blur(7px); animation:drift linear infinite;}
+  @keyframes drift{from{transform:translateX(-40%);}to{transform:translateX(150%);}}
+
+  /* content sits above atmosphere */
+  .screen, .home-top, .tree-wrap, .drink-bar, .nav, .center-screen{position:relative; z-index:2;}
+
+  button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit;}
+  .gold-btn{
+    background:linear-gradient(135deg,var(--dawn-soft),var(--dawn-gold));
+    color:#2a2008; font-weight:700; letter-spacing:1.5px; border-radius:99px;
+    padding:14px 28px; font-size:16px; box-shadow:0 12px 30px rgba(240,194,90,.28), inset 0 1px 0 rgba(255,255,255,.5);
+    transition:transform .15s, box-shadow .15s;
+  }
+  .gold-btn:active{transform:scale(.96);}
+  .ghost-btn{
+    border:1px solid var(--glass-line); border-radius:99px; padding:10px 18px;
+    font-size:14px; color:var(--dawn-gold); background:var(--glass); backdrop-filter:blur(6px);
+  }
+  .eyebrow{color:var(--dawn-gold); font-size:12px; letter-spacing:4px; font-weight:500;}
+  :focus-visible{outline:2px solid var(--dawn-soft); outline-offset:3px; border-radius:6px;}
+
+  .scrim{
+    position:absolute; inset:0; background:rgba(6,14,28,.66);
+    backdrop-filter:blur(5px); z-index:40; display:none;
+    align-items:flex-end; justify-content:center; padding:0;
+  }
+  .scrim.show{display:flex;}
+  .sheet{
+    width:100%; max-width:430px;
+    background:linear-gradient(180deg,#ffffff,#eef6f1);
+    border-top:1px solid var(--glass-line);
+    border-radius:28px 28px 0 0; padding:26px 24px 34px;
+    box-shadow:0 -20px 60px rgba(0,0,0,.5); animation:rise .4s cubic-bezier(.2,.9,.3,1);
+  }
+  @keyframes rise{from{transform:translateY(40px); opacity:0;} to{transform:none; opacity:1;}}
+
+  .screen{display:none; flex-direction:column; flex:1; min-height:0;}
+  .screen.active{display:flex;}
+
+  .center-screen{justify-content:center; align-items:center; text-align:center; padding:44px 30px; gap:18px;}
+  .big-title{font-family:var(--serif); font-size:27px; font-weight:600; letter-spacing:2px; margin:0; color:#1d4256; line-height:1.5; text-shadow:0 1px 10px rgba(255,255,255,.55);}
+  .sub{color:var(--ink-soft); font-size:14px; margin:0; max-width:300px; font-weight:300;}
+
+  /* theme chips */
+  .chips{display:flex; flex-wrap:wrap; gap:10px; justify-content:center;}
+  .chip{
+    padding:11px 18px; border-radius:99px; font-size:15px; letter-spacing:1px;
+    border:1px solid var(--glass-line); background:var(--glass); color:var(--mist);
+    backdrop-filter:blur(6px); transition:.18s;
+  }
+  .chip.sel{
+    background:linear-gradient(135deg,var(--dawn-soft),var(--dawn-gold));
+    color:#2a2008; border-color:transparent; box-shadow:0 8px 22px rgba(240,194,90,.34); font-weight:700;
+  }
+  .field{
+    width:100%; max-width:320px; border:1px solid var(--glass-line); border-radius:14px;
+    padding:13px 16px; font-size:15px; font-family:inherit; color:var(--mist);
+    background:rgba(255,255,255,.6); outline:none;
+  }
+  .field::placeholder{color:var(--ink-faint);}
+  .field:focus{border-color:var(--dawn-gold); background:rgba(255,255,255,.85);}
+
+  .int-list{display:flex; flex-direction:column; gap:10px; width:100%; max-width:330px;}
+  .int-opt{
+    text-align:left; padding:14px 16px; border-radius:14px; font-size:15px; line-height:1.5;
+    border:1px solid var(--glass-line); background:var(--glass); color:var(--mist);
+    backdrop-filter:blur(6px); transition:.18s;
+  }
+  .int-opt.sel{background:linear-gradient(135deg,rgba(243,207,120,.45),rgba(221,159,42,.22)); border-color:var(--dawn-gold); color:#3a2e08;}
+
+  /* home */
+  .home-top{padding:22px 22px 4px;}
+  .intent-card{
+    background:var(--glass); border:1px solid var(--glass-line); border-radius:18px;
+    padding:15px 17px; backdrop-filter:blur(10px); cursor:pointer; transition:transform .15s;
+    box-shadow:0 8px 30px rgba(0,0,0,.22);
+  }
+  .intent-card:active{transform:scale(.985);}
+  .intent-card .theme-tag{
+    display:inline-block; font-size:11px; letter-spacing:2px; color:#2a2008; font-weight:700;
+    background:linear-gradient(135deg,var(--dawn-soft),var(--dawn-gold)); border-radius:99px; padding:2px 12px;
+  }
+  .intent-card .intent-text{font-family:var(--serif); font-size:17px; font-weight:600; margin:9px 0 3px; line-height:1.5; color:#1d4256;}
+  .intent-card .edit-hint{font-size:11px; color:var(--ink-faint);}
+
+  .tree-wrap{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:0; padding:0;}
+  .progress-num{font-size:14px; color:var(--ink-soft); letter-spacing:.5px; margin-top:2px; font-weight:300;}
+  .progress-num b{color:var(--dawn-gold); font-size:26px; font-weight:700; font-family:var(--serif);}
+  .pct{font-family:var(--serif); font-size:13px; color:var(--ink-soft); margin-top:2px; letter-spacing:1px;}
+
+  .drink-bar{padding:14px 22px 24px; display:flex; flex-direction:column; gap:12px;}
+  .containers{display:flex; gap:10px; justify-content:center; flex-wrap:wrap;}
+  .cbtn{
+    flex:1; min-width:96px; background:var(--glass); backdrop-filter:blur(8px);
+    border:1px solid var(--glass-line); border-radius:18px; padding:12px 8px; text-align:center;
+    box-shadow:0 6px 18px rgba(0,0,0,.25); transition:transform .14s, box-shadow .14s; color:var(--mist);
+  }
+  .cbtn:active{transform:scale(.95);}
+  .cbtn:hover{box-shadow:0 8px 24px rgba(95,168,190,.25);}
+  .cbtn .ico{font-size:22px;}
+  .cbtn .nm{font-size:14px; font-weight:700; color:var(--dawn-gold); margin-top:2px;}
+  .cbtn .ml{font-size:11px; color:var(--ink-faint);}
+  .row{display:flex; gap:10px; justify-content:center; align-items:center;}
+  .mini-link{font-size:13px; color:var(--ink-soft); border-bottom:1px solid var(--glass-line); padding-bottom:1px;}
+
+  .nav{display:flex; border-top:1px solid var(--glass-line); background:rgba(255,255,255,.62); backdrop-filter:blur(10px);}
+  .nav button{flex:1; padding:11px 0 13px; font-size:11px; letter-spacing:1px; color:var(--ink-faint); display:flex; flex-direction:column; align-items:center; gap:3px;}
+  .nav button .ni{font-size:18px;}
+  .nav button.on{color:var(--dawn-gold); font-weight:700;}
+
+  /* drink flash — ripple + intention surfacing */
+  .flash{position:absolute; inset:0; z-index:50; display:none; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:32px; pointer-events:none;}
+  .flash.show{display:flex;}
+  .flash .ripple{position:absolute; width:120px; height:120px; border-radius:50%; border:2px solid rgba(95,176,200,.7);
+    animation:ripple 1.7s cubic-bezier(.2,.7,.3,1) forwards;}
+  .flash .ripple.b{animation-delay:.18s; border-color:rgba(221,159,42,.55);}
+  @keyframes ripple{0%{transform:scale(.4); opacity:0;}25%{opacity:1;}100%{transform:scale(2.6); opacity:0;}}
+  .flash .ftext{position:relative; font-family:var(--serif); font-size:19px; font-weight:600; color:#1d4256; max-width:300px; line-height:1.6; white-space:pre-line;
+    text-shadow:0 1px 14px rgba(255,255,255,.85); animation:surface 1.9s ease forwards;}
+  @keyframes surface{0%{opacity:0; transform:translateY(22px);}22%{opacity:1; transform:translateY(0);}78%{opacity:1;}100%{opacity:0; transform:translateY(-10px);}}
+
+  /* track */
+  .track-screen{padding:26px 22px; overflow-y:auto;}
+  .track-screen h2{font-family:var(--serif); font-size:22px; letter-spacing:1px; margin:6px 0 4px; color:#1d4256; font-weight:600;}
+  .track-row{background:var(--glass); border:1px solid var(--glass-line); border-radius:16px; padding:14px 16px; margin-top:10px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; backdrop-filter:blur(8px);}
+  .track-row .d{font-size:12px; color:var(--ink-faint); letter-spacing:.5px;}
+  .track-row .tt{font-size:11px; color:#2a2008; font-weight:700; background:linear-gradient(135deg,var(--dawn-soft),var(--dawn-gold)); border-radius:99px; padding:2px 10px; display:inline-block; margin-bottom:6px;}
+  .track-row .it{font-family:var(--serif); font-size:15px; font-weight:600; line-height:1.5; color:var(--mist);}
+  .track-row .badge{flex:none; font-size:11px; font-weight:700; padding:4px 10px; border-radius:99px; white-space:nowrap;}
+  .badge.met{background:rgba(95,168,190,.2); color:var(--water-glow);}
+  .badge.miss{background:rgba(111,135,154,.16); color:var(--ink-faint);}
+  .empty{text-align:center; color:var(--ink-faint); font-size:14px; margin-top:40px; line-height:1.9;}
+
+  /* settings */
+  .set-screen{padding:26px 22px; overflow-y:auto;}
+  .set-screen h2{font-family:var(--serif); font-size:22px; letter-spacing:1px; margin:6px 0 14px; color:#1d4256; font-weight:600;}
+  .set-block{background:var(--glass); border:1px solid var(--glass-line); border-radius:16px; padding:16px; margin-bottom:14px; backdrop-filter:blur(8px);}
+  .set-block .lab{font-size:12px; color:var(--ink-soft); letter-spacing:1px; margin-bottom:8px;}
+  .set-block .val{font-size:15px; font-weight:600; color:var(--mist);}
+  .ctn-edit{display:flex; gap:8px; align-items:center;}
+  .toggle{display:flex; justify-content:space-between; align-items:center;}
+  .sw{width:46px; height:27px; border-radius:99px; background:#2a4258; position:relative; transition:.2s; flex:none;}
+  .sw.on{background:var(--dawn-gold);}
+  .sw::after{content:""; position:absolute; width:21px; height:21px; border-radius:50%; background:#fff; top:3px; left:3px; transition:.2s;}
+  .sw.on::after{left:22px;}
+
+  .field-label{font-size:12px; color:var(--ink-soft); letter-spacing:1px; align-self:flex-start; max-width:330px; width:100%; margin:2px auto -6px;}
+  .step-dots{display:flex; gap:7px; justify-content:center; margin-top:2px;}
+  .step-dots i{width:7px; height:7px; border-radius:50%; background:var(--glass-line);}
+  .step-dots i.on{background:var(--dawn-gold); width:18px;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important; transition:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="day-layer"></div>
+  <div class="sun"></div>
+  <div class="clouds" id="clouds"></div>
+
+  <!-- ============ ONBOARDING ============ -->
+  <section class="screen center-screen" id="ob-welcome">
+    <div class="eyebrow">ABUNDANCE WATER</div>
+    <h1 class="big-title">早安<br/>為自己澆一棵樹</h1>
+    <p class="sub">選一個你想顯化的方向，<br/>今天每一口水，都澆灌它生長。</p>
+    <button class="gold-btn" onclick="go('ob-theme')">開始 ✦</button>
+  </section>
+
+  <section class="screen center-screen" id="ob-theme">
+    <div class="eyebrow">第一步 · 顯化主題</div>
+    <h1 class="big-title">你想為自己<br/>顯化什麼？</h1>
+    <p class="sub">這是你的北極星，之後每天都能更換。</p>
+    <div class="chips" id="ob-theme-chips"></div>
+    <input class="field" id="ob-theme-custom" placeholder="或自己寫一個主題…" oninput="onCustomTheme(this)"/>
+    <div class="step-dots"><i class="on"></i><i></i></div>
+    <button class="gold-btn" onclick="go('ob-goal')">下一步</button>
+  </section>
+
+  <section class="screen center-screen" id="ob-goal">
+    <div class="eyebrow">第二步 · 喝水目標</div>
+    <h1 class="big-title">今天想為自己<br/>注入多少水？</h1>
+    <p class="sub">設一個每日目標，並建立你慣用的容器。</p>
+    <div class="field-label">每日目標（ml）</div>
+    <input class="field" id="ob-goal-ml" type="number" inputmode="numeric" value="2000"/>
+    <div class="field-label">容器（圖示 · 名稱 · 每次 ml，瓶與杯可並存）</div>
+    <div id="ob-containers" style="width:100%;max-width:330px;display:flex;flex-direction:column;gap:8px;"></div>
+    <button class="ghost-btn" onclick="addContainerRow('ob')">＋ 新增容器</button>
+    <div class="step-dots"><i></i><i class="on"></i></div>
+    <button class="gold-btn" onclick="finishOnboarding()">完成設定 ✦</button>
+  </section>
+
+  <!-- ============ MORNING RITUAL ============ -->
+  <section class="screen center-screen" id="ritual">
+    <div class="eyebrow">早安 · 今日意圖</div>
+    <h1 class="big-title">慢下來<br/>為今天設一個意圖</h1>
+    <p class="sub" id="ritual-theme-line"></p>
+    <button class="ghost-btn" onclick="openThemePicker('ritual')">更換今日主題 ⌄</button>
+    <div class="field-label">為「<span id="ritual-theme-name"></span>」選一句今日意圖</div>
+    <div class="int-list" id="ritual-intents"></div>
+    <input class="field" id="ritual-custom" placeholder="或寫下你自己的意圖…" oninput="onCustomIntent(this)"/>
+    <button class="gold-btn" onclick="sealIntention()">把意圖種進今天 ✦</button>
+  </section>
+
+  <!-- ============ HOME ============ -->
+  <section class="screen" id="home">
+    <div class="home-top">
+      <div class="intent-card" onclick="openHomeEdit()">
+        <span class="theme-tag" id="home-theme">豐盛</span>
+        <div class="intent-text" id="home-intent">今天我值得擁有豐盛</div>
+        <div class="edit-hint">點一下，更換主題或今日意圖 ✎</div>
+      </div>
+    </div>
+
+    <div class="tree-wrap">
+      <svg id="tree" width="260" height="320" viewBox="0 0 260 320" aria-label="黃金樹，喝水澆灌它從發芽長到繁茂"></svg>
+      <div class="progress-num"><b id="cur-ml">0</b> / <span id="goal-ml">2000</span> ml</div>
+      <div class="pct" id="pct">水池是空的，澆下第一口</div>
+    </div>
+
+    <div class="drink-bar">
+      <div class="containers" id="home-containers"></div>
+      <div class="row"><button class="mini-link" onclick="undoLast()">↩ 收回上一筆</button></div>
+    </div>
+
+    <div class="flash" id="flash">
+      <div class="ripple"></div><div class="ripple b"></div>
+      <div class="ftext" id="flash-text"></div>
+    </div>
+  </section>
+
+  <!-- ============ TRACK ============ -->
+  <section class="screen track-screen" id="track">
+    <div class="eyebrow">MY TRACK</div>
+    <h2>顯化軌跡</h2>
+    <p style="color:var(--ink-soft);font-size:13px;margin:0 0 6px;font-weight:300;">每一天的主題、意圖，與是否好好滋養了自己。</p>
+    <div id="track-list"></div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="screen set-screen" id="settings">
+    <div class="eyebrow">SETTINGS</div>
+    <h2>設定</h2>
+
+    <div class="set-block">
+      <div class="lab">長期顯化主題（預設值）</div>
+      <div class="val" id="set-theme-val">豐盛</div>
+      <button class="ghost-btn" style="margin-top:10px;" onclick="openThemePicker('settings')">更換主題</button>
+    </div>
+
+    <div class="set-block">
+      <div class="lab">每日目標（ml）</div>
+      <input class="field" id="set-goal" type="number" inputmode="numeric" style="max-width:140px;"/>
+    </div>
+
+    <div class="set-block">
+      <div class="lab">容器</div>
+      <div id="set-containers" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <button class="ghost-btn" style="margin-top:10px;" onclick="addContainerRow('set')">＋ 新增容器</button>
+    </div>
+
+    <div class="set-block toggle">
+      <div><div class="val">喝水音效</div><div class="lab" style="margin:0;">喝下時的水滴聲</div></div>
+      <div class="sw" id="set-sound" onclick="toggleSound()"></div>
+    </div>
+
+    <button class="gold-btn" style="width:100%;" onclick="saveSettings()">儲存設定</button>
+    <button class="mini-link" style="display:block;margin:18px auto 30px;" onclick="simulateNewDay()">✦ 模擬跨日（測試用）</button>
+  </section>
+
+  <!-- ============ NAV ============ -->
+  <nav class="nav" id="nav">
+    <button data-screen="home" class="on" onclick="switchTab('home')"><span class="ni">💧</span>今天</button>
+    <button data-screen="track" onclick="switchTab('track')"><span class="ni">🌿</span>軌跡</button>
+    <button data-screen="settings" onclick="switchTab('settings')"><span class="ni">⚙</span>設定</button>
+  </nav>
+
+  <!-- ============ THEME PICKER SHEET ============ -->
+  <div class="scrim" id="theme-scrim">
+    <div class="sheet">
+      <div class="eyebrow">更換主題</div>
+      <h3 style="margin:6px 0 14px;font-size:18px;font-family:var(--serif);color:#1d4256;">你現在想顯化什麼？</h3>
+      <div class="chips" id="picker-chips" style="justify-content:flex-start;"></div>
+      <input class="field" id="picker-custom" placeholder="或自己寫一個主題…" style="margin-top:12px;" oninput="onPickerCustom(this)"/>
+      <div style="display:flex;gap:10px;margin-top:18px;">
+        <button class="ghost-btn" style="flex:1;" onclick="closeSheet('theme-scrim')">取消</button>
+        <button class="gold-btn" style="flex:1;" onclick="confirmThemePick()">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ HOME EDIT SHEET ============ -->
+  <div class="scrim" id="edit-scrim">
+    <div class="sheet">
+      <div class="eyebrow">今日的意圖</div>
+      <h3 style="margin:6px 0 10px;font-size:18px;font-family:var(--serif);color:#1d4256;">主題：<span id="edit-theme-name"></span></h3>
+      <button class="ghost-btn" style="margin-bottom:12px;" onclick="openThemePicker('home')">更換主題 ⌄</button>
+      <div class="int-list" id="edit-intents" style="max-width:none;"></div>
+      <input class="field" id="edit-custom" placeholder="或寫下你自己的意圖…" style="margin-top:10px;max-width:none;" oninput="onEditCustom(this)"/>
+      <div style="display:flex;gap:10px;margin-top:18px;">
+        <button class="ghost-btn" style="flex:1;" onclick="closeSheet('edit-scrim')">取消</button>
+        <button class="gold-btn" style="flex:1;" onclick="saveHomeEdit()">更新意圖</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   豐盛喝水 · 晨光灌溉（視覺：Daylight Watering）
+   邏輯與 v1 意圖漏斗相同，只換視覺層
+   核心隱喻：白天 · 每喝一口水＝澆灌樹下的水池，樹把水喝上去、葉子轉金
+   ============================================================ */
+const KEY = "abundance_funnel_v1";
+const THEMES = ["豐盛","健康","愛與關係","自信","平靜","自我接納"];
+const INTENTS = {
+  "豐盛":   ["今天我值得擁有豐盛","這口水，把富足帶進我的生命","我的人生正在不斷擴大"],
+  "健康":   ["每一口水都在療癒我","我的身體被好好照顧著","我愈來愈有活力與光采"],
+  "愛與關係":["我值得被溫柔地愛著","愛正在向我流動而來","我給出愛，也安心地接受愛"],
+  "自信":   ["我信任自己的每個選擇","我的存在本身就足夠","我帶著篤定走向今天"],
+  "平靜":   ["此刻，我是安穩的","我允許自己慢下來","平靜正在我心中擴散"],
+  "自我接納":["我如實地接納此刻的自己","我對自己溫柔","我不必完美也值得美好"],
+};
+function intentsFor(theme){ return INTENTS[theme] || ["這口水，我喝下豐盛","我正在好好滋養自己","今天我值得美好"]; }
+const todayStr = () => new Date().toISOString().slice(0,10);
+
+/* ---------- state ---------- */
+let S = load();
+function blankToday(){ return {date: todayStr(), ml:0, drinks:[], theme:null, intent:null, ritualDone:false}; }
+function defaultState(){
+  return { onboarded:false,
+    settings:{ goalMl:2000, sound:true,
+      containers:[{name:"瓶", ml:600, ico:"🍶"},{name:"杯", ml:250, ico:"🥛"}],
+      defaultTheme:"豐盛" },
+    today: blankToday(), history: [] };
+}
+function load(){ try{ const r=JSON.parse(localStorage.getItem(KEY)); if(r&&r.settings) return r; }catch(e){} return defaultState(); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+
+function rolloverIfNeeded(){
+  if(S.today.date === todayStr()) return;
+  if(S.today.ml>0 || S.today.intent){
+    S.history.unshift({ date:S.today.date, theme:S.today.theme||S.settings.defaultTheme,
+      intent:S.today.intent||"（未設定意圖）", ml:S.today.ml,
+      goalMl:S.settings.goalMl, met:S.today.ml>=S.settings.goalMl });
+  }
+  S.today = blankToday(); S.today.theme = S.settings.defaultTheme; save();
+}
+
+/* ---------- atmosphere ---------- */
+function applyDay(ratio){
+  document.getElementById('app').style.setProperty('--day', Math.max(0, Math.min(1, ratio)).toFixed(3));
+}
+function buildClouds(){
+  const box=document.getElementById('clouds'); if(!box) return;
+  // [width, top%, duration(s), delay(s)]
+  const c=[[120,7,58,0],[78,16,72,-22],[150,11,86,-46]];
+  box.innerHTML=c.map(([w,t,d,dl])=>
+    `<span class="cloud" style="width:${w}px;top:${t}%;animation-duration:${d}s;animation-delay:${dl}s"></span>`).join('');
+}
+
+/* ============================================================
+   ROUTING
+   ============================================================ */
+function go(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('nav').style.display = ['home','track','settings'].includes(id) ? 'flex' : 'none';
+  if(id==='ob-theme') renderObThemeChips();
+  if(id==='ob-goal') renderObContainers();
+  if(id==='ritual'){ renderRitual(); applyDay(0); }
+  if(id==='home') renderHome();
+  if(id==='track') renderTrack();
+  if(id==='settings') renderSettings();
+  if(['ob-welcome','ob-theme','ob-goal'].includes(id)) applyDay(0);
+}
+function switchTab(id){
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.screen===id));
+  go(id);
+}
+
+/* ============================================================
+   ONBOARDING
+   ============================================================ */
+let obTheme = "豐盛";
+function renderObThemeChips(){
+  const box=document.getElementById('ob-theme-chips'); box.innerHTML='';
+  THEMES.forEach(t=>{ const b=document.createElement('button');
+    b.className='chip'+(t===obTheme?' sel':''); b.textContent=t;
+    b.onclick=()=>{ obTheme=t; document.getElementById('ob-theme-custom').value=''; renderObThemeChips(); };
+    box.appendChild(b); });
+}
+function onCustomTheme(el){ if(el.value.trim()){ obTheme=el.value.trim();
+  document.querySelectorAll('#ob-theme-chips .chip').forEach(c=>c.classList.remove('sel')); } }
+let obContainers=null;
+function renderObContainers(){ if(!obContainers) obContainers=JSON.parse(JSON.stringify(S.settings.containers)); drawContainerEditor('ob-containers',obContainers); }
+function drawContainerEditor(boxId,list){
+  const box=document.getElementById(boxId); box.innerHTML='';
+  list.forEach((c,i)=>{ const row=document.createElement('div'); row.className='ctn-edit';
+    row.innerHTML=`
+      <input class="field" style="width:46px;text-align:center;padding:10px 4px;" value="${c.ico}" maxlength="2" oninput="ctnEdit('${boxId}',${i},'ico',this.value)"/>
+      <input class="field" style="flex:1;min-width:0;" value="${c.name}" oninput="ctnEdit('${boxId}',${i},'name',this.value)"/>
+      <input class="field" style="width:74px;" type="number" inputmode="numeric" value="${c.ml}" oninput="ctnEdit('${boxId}',${i},'ml',this.value)"/>
+      <span style="color:var(--ink-faint);font-size:12px;">ml</span>
+      <button class="mini-link" onclick="ctnRemove('${boxId}',${i})">✕</button>`;
+    box.appendChild(row); });
+}
+function listForBox(boxId){ return boxId==='set-containers' ? setContainers : obContainers; }
+function ctnEdit(boxId,i,field,val){ const list=listForBox(boxId); list[i][field]= field==='ml'?(parseInt(val)||0):val; }
+function ctnRemove(boxId,i){ const list=listForBox(boxId); if(list.length>1){ list.splice(i,1); drawContainerEditor(boxId,list);} }
+function addContainerRow(which){
+  if(which==='set'){ setContainers.push({name:"新容器",ml:300,ico:"💧"}); drawContainerEditor('set-containers',setContainers); }
+  else{ obContainers.push({name:"新容器",ml:300,ico:"💧"}); drawContainerEditor('ob-containers',obContainers); }
+}
+function finishOnboarding(){
+  S.settings.goalMl = parseInt(document.getElementById('ob-goal-ml').value)||2000;
+  S.settings.defaultTheme = obTheme;
+  S.settings.containers = obContainers.filter(c=>c.name && c.ml>0);
+  if(!S.settings.containers.length) S.settings.containers=[{name:"杯",ml:250,ico:"🥛"}];
+  S.onboarded=true; S.today.theme=obTheme; save(); go('ritual');
+}
+
+/* ============================================================
+   RITUAL
+   ============================================================ */
+let ritualTheme=null, ritualIntent=null;
+function renderRitual(){
+  ritualTheme=S.today.theme||S.settings.defaultTheme; ritualIntent=null;
+  document.getElementById('ritual-theme-line').textContent=`今天的主題是「${ritualTheme}」`;
+  document.getElementById('ritual-theme-name').textContent=ritualTheme;
+  document.getElementById('ritual-custom').value='';
+  drawIntentList('ritual-intents', ritualTheme, v=>{ ritualIntent=v; document.getElementById('ritual-custom').value=''; });
+}
+function drawIntentList(boxId,theme,onPick){
+  const box=document.getElementById(boxId); box.innerHTML='';
+  intentsFor(theme).forEach(s=>{ const b=document.createElement('button'); b.className='int-opt'; b.textContent=s;
+    b.onclick=()=>{ box.querySelectorAll('.int-opt').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); onPick(s); };
+    box.appendChild(b); });
+}
+function onCustomIntent(el){ if(el.value.trim()){ ritualIntent=el.value.trim();
+  document.querySelectorAll('#ritual-intents .int-opt').forEach(x=>x.classList.remove('sel')); } }
+function sealIntention(){
+  if(!ritualIntent){ alert("先選一句、或寫下你的今日意圖 ✦"); return; }
+  S.today.theme=ritualTheme; S.today.intent=ritualIntent; S.today.ritualDone=true; save(); switchTab('home');
+}
+
+/* ============================================================
+   HOME
+   ============================================================ */
+function renderHome(){
+  document.getElementById('home-theme').textContent=S.today.theme||S.settings.defaultTheme;
+  document.getElementById('home-intent').textContent=S.today.intent||"（點此設定今日意圖）";
+  document.getElementById('goal-ml').textContent=S.settings.goalMl;
+  document.getElementById('cur-ml').textContent=S.today.ml;
+  updateProgress(); drawHomeContainers(); drawTree();
+}
+function drawHomeContainers(){
+  const box=document.getElementById('home-containers'); box.innerHTML='';
+  S.settings.containers.forEach(c=>{ const b=document.createElement('button'); b.className='cbtn';
+    b.innerHTML=`<div class="ico">${c.ico}</div><div class="nm">${c.name}</div><div class="ml">${c.ml} ml</div>`;
+    b.onclick=()=>drink(c.ml); box.appendChild(b); });
+}
+function updateProgress(){
+  const g=S.settings.goalMl, cur=S.today.ml, pct=Math.min(100,Math.round(cur/g*100));
+  const el=document.getElementById('pct');
+  if(cur===0) el.textContent="為這棵樹，澆下第一口";
+  else if(cur>=g) el.textContent="✦ 今天澆滿了 · 這棵樹被你養得好好的";
+  else el.textContent=`已澆灌 ${pct}%`;
+  document.getElementById('cur-ml').textContent=cur;
+  applyDay(Math.min(1, cur/g));
+}
+
+function drink(ml){
+  const before=S.today.ml;
+  S.today.ml+=ml; S.today.drinks.push({t:Date.now(), ml}); save();
+  renderHome();
+  if(S.settings.sound) beep();
+  playGlow();
+  if(before<S.settings.goalMl && S.today.ml>=S.settings.goalMl) setTimeout(celebrate,800);
+}
+function playGlow(){
+  const f=document.getElementById('flash');
+  document.getElementById('flash-text').textContent="這口水，我喝下：\n"+(S.today.intent||"我正在好好滋養自己");
+  f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+  setTimeout(()=>f.classList.remove('show'),1900);
+}
+function celebrate(){
+  const f=document.getElementById('flash');
+  document.getElementById('flash-text').textContent="✦ 澆滿了\n你把這棵樹澆得好滿";
+  f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+  if(S.settings.sound) beep(true);
+  setTimeout(()=>f.classList.remove('show'),2300); drawTree();
+}
+function undoLast(){
+  if(!S.today.drinks.length) return;
+  const last=S.today.drinks.pop(); S.today.ml=Math.max(0,S.today.ml-last.ml); save(); renderHome();
+}
+
+/* ----- audio ----- */
+let actx=null;
+function beep(big){
+  try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=actx.createOscillator(),g=actx.createGain(); o.connect(g); g.connect(actx.destination);
+    o.type='sine'; o.frequency.value=big?660:520;
+    g.gain.setValueAtTime(0.0001,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.18,actx.currentTime+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+(big?0.9:0.5));
+    o.start(); o.stop(actx.currentTime+(big?0.95:0.55));
+    if(big){ const o2=actx.createOscillator(),g2=actx.createGain(); o2.connect(g2);g2.connect(actx.destination);
+      o2.type='sine';o2.frequency.value=990; g2.gain.setValueAtTime(0.0001,actx.currentTime+0.12);
+      g2.gain.exponentialRampToValueAtTime(0.12,actx.currentTime+0.16);
+      g2.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+1.0);
+      o2.start(actx.currentTime+0.12);o2.stop(actx.currentTime+1.05);}
+  }catch(e){}
+}
+
+/* ----- golden tree growing from a watering pool ----- */
+/* staged golden-tree artwork: sprout → lush as you drink (tight-crop PNGs share a baseline) */
+const STAGE_SIZE={1:[198,218],2:[197,282],3:[251,365],4:[335,468],5:[426,526]};
+function stageForRatio(r){ return r<=0?1 : r<0.25?2 : r<0.5?3 : r<0.8?4 : 5; }
+function drawTree(){
+  const svg=document.getElementById('tree'); if(!svg) return;
+  const g=S.settings.goalMl, cur=S.today.ml, ratio=Math.min(1,cur/g);
+  const stage=stageForRatio(ratio), full=ratio>=1;
+  const [nw,nh]=STAGE_SIZE[stage], K=0.41, dw=nw*K, dh=nh*K;
+  const cx=130, gy=250, ix=cx-dw/2, iy=gy-dh;          // tree base rests on the ground line
+  const ringRx=Math.max(46, dw*0.55), ringRy=ringRx*0.30;
+  const ringOp=(0.20+ratio*0.55).toFixed(2);
+  let html=`
+   <defs>
+     <radialGradient id="ring"><stop offset="0" stop-color="#fff4cc"/><stop offset="0.5" stop-color="#ffe199" stop-opacity="0.85"/><stop offset="1" stop-color="#ffe199" stop-opacity="0"/></radialGradient>
+     <radialGradient id="halo"><stop offset="0.45" stop-color="#ffe8a6" stop-opacity="0"/><stop offset="0.8" stop-color="#ffe39a" stop-opacity="0.5"/><stop offset="1" stop-color="#ffe39a" stop-opacity="0"/></radialGradient>
+   </defs>`;
+  // goal halo behind the lush tree (達標：金樹齊亮)
+  if(full) html+=`<ellipse cx="${cx}" cy="${(gy-dh*0.5).toFixed(0)}" rx="${(dw*0.78).toFixed(0)}" ry="${(dh*0.6).toFixed(0)}" fill="url(#halo)" opacity="0.6"/>`;
+  // soft light / water-glow ring at the base, brightening with progress + a gentle "soak" pulse
+  html+=`<ellipse cx="${cx}" cy="${gy}" rx="${ringRx.toFixed(0)}" ry="${ringRy.toFixed(0)}" fill="url(#ring)" opacity="${ringOp}">
+     <animate attributeName="rx" values="${(ringRx*0.84).toFixed(0)};${ringRx.toFixed(0)}" dur="1.1s" fill="freeze"/>
+     <animate attributeName="opacity" values="${(ringOp*1.6).toFixed(2)};${ringOp}" dur="1.1s" fill="freeze"/>
+   </ellipse>`;
+  // the staged golden tree
+  html+=`<image href="assets/tree/stage${stage}_tight.png" x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" preserveAspectRatio="xMidYMax meet"${full?' style="filter:drop-shadow(0 0 10px rgba(255,224,140,.85))"':''}/>`;
+  svg.innerHTML=html;
+}
+
+/* ============================================================
+   THEME PICKER
+   ============================================================ */
+let pickerCtx=null, pickerChoice=null;
+function openThemePicker(ctx){
+  pickerCtx=ctx;
+  pickerChoice = ctx==='ritual'? ritualTheme : ctx==='home'? (editTheme||S.today.theme||S.settings.defaultTheme) : S.settings.defaultTheme;
+  renderPickerChips(); document.getElementById('picker-custom').value=''; openSheet('theme-scrim');
+}
+function renderPickerChips(){
+  const box=document.getElementById('picker-chips'); box.innerHTML='';
+  THEMES.forEach(t=>{ const b=document.createElement('button'); b.className='chip'+(t===pickerChoice?' sel':''); b.textContent=t;
+    b.onclick=()=>{ pickerChoice=t; document.getElementById('picker-custom').value=''; renderPickerChips(); };
+    box.appendChild(b); });
+}
+function onPickerCustom(el){ if(el.value.trim()){ pickerChoice=el.value.trim();
+  document.querySelectorAll('#picker-chips .chip').forEach(c=>c.classList.remove('sel')); } }
+function confirmThemePick(){
+  closeSheet('theme-scrim');
+  if(pickerCtx==='ritual'){
+    ritualTheme=pickerChoice; ritualIntent=null;
+    document.getElementById('ritual-theme-line').textContent=`今天的主題是「${ritualTheme}」`;
+    document.getElementById('ritual-theme-name').textContent=ritualTheme;
+    document.getElementById('ritual-custom').value='';
+    drawIntentList('ritual-intents', ritualTheme, v=>{ ritualIntent=v; document.getElementById('ritual-custom').value=''; });
+  } else if(pickerCtx==='home'){
+    editTheme=pickerChoice; editIntent=null;
+    document.getElementById('edit-theme-name').textContent=editTheme;
+    document.getElementById('edit-custom').value='';
+    drawIntentList('edit-intents', editTheme, v=>{ editIntent=v; document.getElementById('edit-custom').value=''; });
+    openSheet('edit-scrim');
+  } else if(pickerCtx==='settings'){
+    S.settings.defaultTheme=pickerChoice; save(); document.getElementById('set-theme-val').textContent=pickerChoice;
+  }
+}
+
+/* ============================================================
+   HOME EDIT
+   ============================================================ */
+let editTheme=null, editIntent=null;
+function openHomeEdit(){
+  editTheme=S.today.theme||S.settings.defaultTheme; editIntent=null;
+  document.getElementById('edit-theme-name').textContent=editTheme;
+  document.getElementById('edit-custom').value='';
+  drawIntentList('edit-intents', editTheme, v=>{ editIntent=v; document.getElementById('edit-custom').value=''; });
+  openSheet('edit-scrim');
+}
+function onEditCustom(el){ if(el.value.trim()){ editIntent=el.value.trim();
+  document.querySelectorAll('#edit-intents .int-opt').forEach(x=>x.classList.remove('sel')); } }
+function saveHomeEdit(){
+  S.today.theme=editTheme; if(editIntent) S.today.intent=editIntent; S.today.ritualDone=true;
+  save(); closeSheet('edit-scrim'); renderHome();
+}
+
+/* ============================================================
+   TRACK
+   ============================================================ */
+function renderTrack(){
+  const box=document.getElementById('track-list'); box.innerHTML=''; const rows=[];
+  if(S.today.intent || S.today.ml>0){
+    rows.push({date:S.today.date+"（今天）", theme:S.today.theme||S.settings.defaultTheme,
+      intent:S.today.intent||"（未設定意圖）", ml:S.today.ml, goalMl:S.settings.goalMl, met:S.today.ml>=S.settings.goalMl});
+  }
+  S.history.forEach(h=>rows.push(h));
+  if(!rows.length){ box.innerHTML='<div class="empty">還沒有軌跡。<br/>從今天的第一個意圖開始吧 ✦</div>'; return; }
+  rows.forEach(r=>{ const d=document.createElement('div'); d.className='track-row';
+    d.innerHTML=`<div><span class="tt">${r.theme}</span><div class="it">${r.intent}</div>
+      <div class="d">${r.date} · ${r.ml}/${r.goalMl} ml</div></div>
+      <div class="badge ${r.met?'met':'miss'}">${r.met?'✦ 達標':'未達標'}</div>`;
+    box.appendChild(d); });
+}
+
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+let setContainers=null;
+function renderSettings(){
+  document.getElementById('set-theme-val').textContent=S.settings.defaultTheme;
+  document.getElementById('set-goal').value=S.settings.goalMl;
+  setContainers=JSON.parse(JSON.stringify(S.settings.containers));
+  drawContainerEditor('set-containers', setContainers);
+  document.getElementById('set-sound').classList.toggle('on', S.settings.sound);
+}
+function toggleSound(){ S.settings.sound=!S.settings.sound; save();
+  document.getElementById('set-sound').classList.toggle('on', S.settings.sound); }
+function saveSettings(){
+  S.settings.goalMl=parseInt(document.getElementById('set-goal').value)||2000;
+  S.settings.containers=setContainers.filter(c=>c.name && c.ml>0);
+  if(!S.settings.containers.length) S.settings.containers=[{name:"杯",ml:250,ico:"🥛"}];
+  save(); alert("已儲存 ✦"); renderSettings();
+}
+function simulateNewDay(){
+  if(S.today.ml>0 || S.today.intent){
+    S.history.unshift({date:S.today.date, theme:S.today.theme||S.settings.defaultTheme,
+      intent:S.today.intent||"（未設定意圖）", ml:S.today.ml, goalMl:S.settings.goalMl, met:S.today.ml>=S.settings.goalMl});
+  }
+  S.today=blankToday(); S.today.theme=S.settings.defaultTheme; save(); go('ritual');
+}
+
+function openSheet(id){ document.getElementById(id).classList.add('show'); }
+function closeSheet(id){ document.getElementById(id).classList.remove('show'); }
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+function boot(){
+  buildClouds();
+  if(!S.onboarded){ go('ob-welcome'); return; }
+  rolloverIfNeeded();
+  if(!S.today.ritualDone) go('ritual'); else switchTab('home');
+}
+boot();
+
+/* register service worker for offline / installable PWA */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
